@@ -1,0 +1,48 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  # 第一階段：編譯 + 跑測試（CI）
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取得程式碼
+        uses: actions/checkout@v4
+
+      - name: 安裝 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: 編譯並執行測試
+        run: mvn --batch-mode verify
+
+      - name: 上傳打包好的 JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-demo-jar
+          path: target/*.jar
+
+  # 第二階段：模擬部署（CD），只有 main 分支且測試通過才會執行
+  deploy:
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下載 JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-demo-jar
+
+      - name: 執行應用程式（模擬部署後的結果）
+        run: |
+          ls -l
+          java -jar ci-demo-1.0.0.jar
+          echo "🚀 部署完成（這裡通常會換成上傳到伺服器或雲端的指令）"
